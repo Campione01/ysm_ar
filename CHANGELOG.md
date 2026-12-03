@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6
+
+- Verified with Accelerated Rendering 1.0.17 (`1.0.17-1.21.1-alpha`) as well as 1.0.14 and 1.0.16. How models are read and drawn has not changed: 1.0.17 differs from 1.0.16 only in freeing one more buffer when the game closes, and every class of Accelerated Rendering this mod uses is the same in both. Settings files of 0.2.4 and 0.2.5 keep working and are not rewritten; a new one names the three builds in the comment above `ar_version_check`.
+- The warning logged next to a build of Accelerated Rendering this version is not verified with lists the verified builds as one sentence ("1.0.14-1.21.1-alpha, 1.0.16-1.21.1-alpha and 1.0.17-1.21.1-alpha").
+
 ## 0.2.5
 
 - Works with Accelerated Rendering 1.0.16 (`1.0.16-1.21.1-alpha`) as well as 1.0.14. Up to 0.2.4 the mod changed nothing next to 1.0.16 and logged one warning. How models are read and drawn has not changed.

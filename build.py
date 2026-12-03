@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 
 MOD_ID = "ysm_ar"
-VERSION = "0.2.5"
+VERSION = "0.2.6"
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src" / "main" / "java"

@@ -18,7 +18,7 @@ import java.util.List;
 public final class YsmArSubmitter {
     public static final String AR_MOD_ID = "acceleratedrendering";
     /** The builds of Accelerated Rendering this mod is verified with. On any other it stays inert unless ar_version_check=false. */
-    public static final List<String> VERIFIED_AR_VERSIONS = List.of("1.0.14-1.21.1-alpha", "1.0.16-1.21.1-alpha");
+    public static final List<String> VERIFIED_AR_VERSIONS = List.of("1.0.14-1.21.1-alpha", "1.0.16-1.21.1-alpha", "1.0.17-1.21.1-alpha");
 
     private static final Logger LOGGER = LogManager.getLogger("ysm_ar");
     private static final int UNKNOWN = 0;
@@ -232,7 +232,7 @@ public final class YsmArSubmitter {
                 String version = container.get().getModInfo().getVersion().toString();
                 if (config.arVersionCheck && !VERIFIED_AR_VERSIONS.contains(version)) {
                     arState = UNUSABLE;
-                    arNote = "version " + version + " is installed, this mod is verified with " + String.join(" and ", VERIFIED_AR_VERSIONS)
+                    arNote = "version " + version + " is installed, this mod is verified with " + listed(VERIFIED_AR_VERSIONS)
                             + " only (ar_version_check=false lifts the check)";
                     LOGGER.warn("ysm_ar: Accelerated Rendering {}, nothing is changed", arNote);
                 } else {
@@ -242,5 +242,11 @@ public final class YsmArSubmitter {
             }
         }
         return arState == USABLE;
+    }
+
+    /** "a", "a and b", "a, b and c". */
+    private static String listed(List<String> items) {
+        int last = items.size() - 1;
+        return last <= 0 ? String.join("", items) : String.join(", ", items.subList(0, last)) + " and " + items.get(last);
     }
 }
