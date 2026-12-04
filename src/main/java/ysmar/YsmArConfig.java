@@ -32,7 +32,6 @@ public final class YsmArConfig {
     public final boolean enabled;
     public final boolean clientMeshes;
     public final boolean reverseMirrored;
-    public final boolean arVersionCheck;
     /** Bake with the UV rules of the version the file was exported with (as 2.6.5 shows it), not always those of 29. */
     public final boolean bakeFileRules;
     public final String standaloneModel;
@@ -103,9 +102,9 @@ public final class YsmArConfig {
             # renderer does, which shows such a bone inside out; reversed keeps their outer faces visible.
             mirrored_bones=as_baked
 
-            # true: work only with the Accelerated Rendering builds this mod is verified with (1.0.14-1.21.1-alpha,
-            # 1.0.16-1.21.1-alpha and 1.0.17-1.21.1-alpha); with any other build it changes nothing. false lifts that check.
-            ar_version_check=true
+            # Accelerated Rendering and Yes Steve Model are not checked by their version. Before its first use the mod
+            # checks that the classes and members it uses are there (META-INF/hooks/ysm_ar.json in its jar lists them);
+            # a part whose hooks are missing stays off, and the log names each missing hook in one WARN line.
 
             # How texture coordinates are rounded to texels when a model is baked: file applies the rules of the YSM
             # version the model file was exported with, which is what Yes Steve Model 2.6.5 shows; official applies
@@ -189,7 +188,6 @@ public final class YsmArConfig {
         enabled = flag(values, "enabled", true, notes) && !unreadable;
         clientMeshes = choice(values, "mesh_type", "server", "client", notes);
         reverseMirrored = choice(values, "mirrored_bones", "as_baked", "reversed", notes);
-        arVersionCheck = flag(values, "ar_version_check", true, notes);
         bakeFileRules = choice(values, "bake.uv_rules", "official", "file", "file", notes);
         standaloneModel = model.trim();
         standaloneTexture = values.getProperty("standalone.texture", "").trim();
@@ -354,7 +352,6 @@ public final class YsmArConfig {
     public String describe() {
         return "enabled=" + enabled + " mesh_type=" + (clientMeshes ? "client" : "server")
                 + " mirrored_bones=" + (reverseMirrored ? "reversed" : "as_baked")
-                + " ar_version_check=" + arVersionCheck
                 + " bake.uv_rules=" + (bakeFileRules ? "file" : "official")
                 + " standalone.model=" + (standaloneModel.isEmpty() ? "(off)" : standaloneModel)
                 + " standalone.texture=" + (standaloneTexture.isEmpty() ? "(default)" : "(set)")

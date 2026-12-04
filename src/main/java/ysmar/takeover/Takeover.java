@@ -22,6 +22,11 @@ import ysmar.YsmArStats;
 import ysmar.YsmArSubmitter;
 import ysmar.core.Attributes;
 import ysmar.core.NativeLoader;
+import ysmar.hooks.Guard;
+import ysmar.hooks.Hook;
+import ysmar.hooks.HookTable;
+import ysmar.hooks.Hooks;
+import ysmar.hooks.Sources;
 import ysmar.takeover.TakeoverStats.Fallback;
 import ysmar.takeover.Windows.Decision;
 
@@ -182,14 +187,14 @@ public final class Takeover {
         } else if (activation == UNKNOWN) {
             state = "not looked at yet (no living entity was drawn)";
         } else {
-            state = (config.takeoverEnabled ? "active" : "switched off (takeover.enabled=false)") + " for yes_steve_model " + YsmHandles.VERSION
+            state = (config.takeoverEnabled ? "active" : "switched off (takeover.enabled=false)") + " for yes_steve_model " + handles.version
                     + ", maids " + (handles.maidAnimatable == null ? "no (no ysm_maid attachment)" : "yes")
                     + ", windows opened " + windowsOpened + ", isBodyVisible hook answered " + WINDOWS.hookCalls()
                     + (hookMissed ? " (THE HOOK IS NOT CALLED: the mixin is not applied)" : "");
         }
         lines.add("take-over: " + state);
         if (activation == ACTIVE) {
-            lines.add("take-over members resolved: " + YsmHandles.REQUIRED + " required; optional: " + handles.describeOptional(textureEventHeard));
+            lines.add("take-over hooks: " + Hooks.result(HookTable.YSM) + " on Yes Steve Model; optional: " + handles.describeOptional(textureEventHeard));
             lines.add("take-over late read: " + describeLateRead(config));
             lines.add("take-over, mixins of other mods on the renderer classes of Yes Steve Model: " + String.join("; ", FOREIGN_MIXINS));
         }
@@ -291,13 +296,19 @@ public final class Takeover {
 
     private static boolean activate() {
         try {
+            // Accelerated Rendering, the vanilla methods and Yes Steve Model each say whether their hooks are there.
+            YsmArSubmitter.usable();
+            String vanilla = vanillaHooks();
             handles = YsmHandles.resolve();
+            if (vanilla != null) {
+                throw new Members.Missing(vanilla);
+            }
             bindings = new Bindings(FMLPaths.CONFIGDIR.get().resolve(YsmHandles.MOD_ID).resolve("custom"), System::nanoTime, new ModFileBuiltins());
             lateHookAnswers = probeLateHook();
             textureEventHeard = listenForPlayerTextures(handles);
             activation = ACTIVE;
-            LOGGER.info("ysm_ar: take-over front-end ready for yes_steve_model {}: {} required public members resolved by name and descriptor;"
-                            + " optional: {}; maids {}", YsmHandles.VERSION, YsmHandles.REQUIRED, handles.describeOptional(textureEventHeard),
+            LOGGER.debug("ysm_ar: take-over front-end ready for yes_steve_model {}: hooks {}, public members resolved by name and descriptor;"
+                            + " optional: {}; maids {}", handles.version, Hooks.result(HookTable.YSM), handles.describeOptional(textureEventHeard),
                     handles.maidAnimatable == null ? "not available (no ysm_maid attachment)" : "available");
             LOGGER.info("ysm_ar: take-over late read: {}", describeLateRead(YsmArConfig.current()));
             FOREIGN_MIXINS.clear();
@@ -309,8 +320,36 @@ public final class Takeover {
             off(missing.getMessage());
         } catch (Throwable problem) {
             off(Text.clean(NativeLoader.describe(problem)));
+        } finally {
+            Hooks.inform();
         }
         return false;
+    }
+
+    /**
+     * The vanilla methods the two mixins inject into, looked at in the loaded classes; their WARN lines were written by
+     * TakeoverMixinPlugin when the game started. Null when the one the take-over needs is there, else why it is off.
+     */
+    private static String vanillaHooks() {
+        Guard.ClassSource loaded = Sources.loaded(Takeover.class.getClassLoader());
+        int there = 0;
+        String off = null;
+        List<Hook> targets = List.of(HookTable.BODY_VISIBLE, HookTable.POSE_SCALE);
+        for (Hook hook : targets) {
+            String missing;
+            try {
+                missing = Guard.missing(hook, loaded);
+            } catch (Exception | LinkageError unreadable) {
+                missing = null;
+            }
+            if (missing == null) {
+                there++;
+            } else if (hook == HookTable.BODY_VISIBLE) {
+                off = "hook unavailable: " + hook.head() + " (" + missing + ")";
+            }
+        }
+        Hooks.result(HookTable.MINECRAFT, there + "/" + targets.size() + " there");
+        return off;
     }
 
     /**

@@ -2,6 +2,7 @@ package ysmar.takeover;
 
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.language.IModFileInfo;
+import ysmar.hooks.HookTable;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,14 +44,14 @@ final class ModFileBuiltins implements Bindings.Builtins {
     }
 
     private static int look(String modelId) {
-        IModFileInfo info = ModList.get().getModFileById(YsmBuild.MOD_ID);
+        IModFileInfo info = ModList.get().getModFileById(HookTable.YSM);
         if (info == null) {
             throw new IllegalStateException("no mod file");
         }
         String[] id = modelId.split("/", -1);
         String[] path = new String[id.length + 3];
         path[0] = "assets";
-        path[1] = YsmBuild.MOD_ID;
+        path[1] = HookTable.YSM;
         path[2] = "builtin";
         System.arraycopy(id, 0, path, 3, id.length);
         Path found = info.getFile().findResource(path);

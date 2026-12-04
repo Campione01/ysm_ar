@@ -1,7 +1,6 @@
 package ysmar.takeover;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
@@ -13,47 +12,30 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL45;
 
+import ysmar.hooks.Hook;
+import ysmar.hooks.HookTable;
+import ysmar.hooks.Hooks;
+
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
 /**
- * The public members of Yes Steve Model 2.6.5 this mod reads, looked up by name and descriptor at run time. The
- * names are those of that one build; any other build, or one required member that is not there as written, and
- * nothing is resolved. Optional members only add something (a guard, a mode) and may be missing one by one. No class
- * of that mod (or of Touhou Little Maid) is named in code.
+ * The public members of Yes Steve Model this mod reads, looked up by name and descriptor at run time: the hooks of
+ * HookTable, whatever version of the mod is installed. Every hook that is not there is named in one WARN line; one
+ * of the take-over's own and nothing is resolved, one of an optional group and that group is left out whole. No
+ * class of that mod (or of Touhou Little Maid) is named in code.
  */
 final class YsmHandles implements Bindings.Source {
-    static final String MOD_ID = YsmBuild.MOD_ID;
-    static final String VERSION = YsmBuild.VERSION;
-    static final int REQUIRED = 12;
+    static final String MOD_ID = HookTable.YSM;
 
-    private static final String PACKAGE = "com.elfmcys.yesstevemodel.";
-    private static final String RENDERER_BASE = "OO0OOoo0ooooOoO0O0o00Ooo";
-    private static final String RENDERER_INTERFACE = "ooo0000oO0O0ooOO0ooOO0o0";
-    private static final String ANIMATABLE_BASE = "OoO0oo0o0o0oOoo0oOOO0Ooo";
-    private static final String ANIMATABLE_HOLDER = "o0o0OO0O00000oOo00o0oOOO";
-    private static final String ANIMATABLE_LIVING = "O0OOoooOOoOo0O00O0oOoo0O";
-    private static final String ANIMATED_MODEL = "o0ooO0ooO00oo0o00Oo00000";
-    private static final String MODEL = "O0OOo0OoOoo0o0o0oO000o00";
-    private static final String BONE = "O0o0OoO0O0ooo0o0ooo0OOOo";
-    private static final String RUNTIME_BONE = "ooOO0OoOoO0o0o00oO0oo00o";
-    private static final String PLAYER_TEXTURE_EVENT = "O00O000ooOOooOoOoOo0oo0o";
-    private static final String M0 = "oOo0OO0O0o000OO0O000oo0o";
-
-    /** Pivot x, y, z and rest rotation x, y, z of a bone of the model, as its constructor takes them. */
-    private static final String[] BONE_PIVOT = {"O0o0OoOOooOo0O0OOoo0Oo00", "OoooO0OO0000O00oo0Oo00OO", "oOOO00ooO0oOOoOOo0OoOOOo"};
-    private static final String[] BONE_ROTATION = {"ooOooOO0oO00o00o0o0oOOoO", "OOo0O00Ooo00O0Ooo0OoOo0o", "OO0Oo0O00OOOo0oOo0oooooO"};
-    /**
-     * Getters of the animated model whose lists 2.6.5 hands to its one method that walks a bone chain from a root to
-     * a locator bone: nine give one chain, three a list of chains.
-     */
-    private static final String[] CHAINS = {"Oo0O0OoOo0O0oOoo0000O0oO", "OoooO0OO0000O00oo0Oo00OO", "OOo0O00Ooo00O0Ooo0OoOo0o",
-            "O0O0Oo0Oooo0OOoOOO0ooo0O", "OoOO0o0O00o00OoOO0OO0OOo", "O0OO0O0o00o0o00oOoO0o0oO", "oo000ooO0O00oo0OO0ooO000",
-            "oO0O000o0oooOOO0O0oooOO0", "OO0Oo0O00OOOo0oOo0oooooO"};
-    private static final String[] CHAIN_GROUPS = {"O0o0OoOOooOo0O0OOoo0Oo00", "oOOO00ooO0oOOoOOo0OoOOOo", "ooOooOO0oO00o00o0o0oOOoO"};
+    /** Hands out a registered attachment type by its id, or null. */
+    interface Attachments {
+        AttachmentType<?> get(String id);
+    }
 
     /** The renderer class both the player and the maid renderer extend, and the interface its draw steps come from. */
     final Class<?> rendererBase;
@@ -83,7 +65,7 @@ final class YsmHandles implements Bindings.Source {
     /** Optional, three getters each or null. */
     final Method[] bonePivot;
     final Method[] boneRotation;
-    /** Optional: the chain getters that are there, and the name of a bone in such a chain. */
+    /** Optional, all or none: the chain getters, and the name of a bone in such a chain. */
     final List<Method> chains = new ArrayList<>();
     final List<Method> chainGroups = new ArrayList<>();
     final Class<?> runtimeBone;
@@ -93,77 +75,111 @@ final class YsmHandles implements Bindings.Source {
     final Method eventPlayer;
     final Method eventTexture;
 
-    private YsmHandles(ClassLoader loader) throws Members.Missing {
-        rendererBase = type(RENDERER_BASE, loader);
-        if (!LivingEntityRenderer.class.isAssignableFrom(rendererBase)) {
-            throw new Members.Missing("the renderer base class does not extend the vanilla LivingEntityRenderer");
-        }
-        Class<?> animatableBase = type(ANIMATABLE_BASE, loader);
-        Class<?> holder = type(ANIMATABLE_HOLDER, loader);
-        livingAnimatable = type(ANIMATABLE_LIVING, loader);
-        if (!animatableBase.isAssignableFrom(holder) || !holder.isAssignableFrom(livingAnimatable)) {
-            throw new Members.Missing("the animatable classes are not related as expected");
-        }
-        Class<?> animated = type(ANIMATED_MODEL, loader);
-        Class<?> modelType = type(MODEL, loader);
-        bone = type(BONE, loader);
+    /** Every hook that was looked at, and those of them that are missing; the installed version of the mod. */
+    final List<Hook> asked = new ArrayList<>();
+    final List<Hook> missing = new ArrayList<>();
+    /** The WARN lines of the missing hooks, as they were written. */
+    final List<String> warnings = new ArrayList<>();
+    String version = "";
 
-        animatedModel = Members.method(animatableBase, "O00OOOo00Oo0OO0000oOo0oo", "()" + descriptor(ANIMATED_MODEL), false);
-        markRendered = Members.method(animatableBase, "o00o00Oo0OO00oooO0OOo00o", "()V", false);
-        widthScale = Members.method(animatableBase, "c_", "()F", false);
-        heightScale = Members.method(animatableBase, "e_", "()F", false);
-        modelId = Members.method(holder, "O000OOo000oOOo0OO0oo0o0O", "()Ljava/lang/String;", false);
-        modelReady = Members.method(holder, "OOO0oooOOo00OOooo0OooOOo", "()Z", false);
-        textureName = Members.method(livingAnimatable, "oO0o0O0OoOOooooOo00O0o0o", "()Ljava/lang/String;", false);
-        textureLocation = Members.method(livingAnimatable, "b_", "()Lnet/minecraft/resources/ResourceLocation;", false);
-        liveFloats = Members.method(animated, M0, "()[F", false);
-        model = Members.method(animated, "OOo0o0000Ooo0o00OO0oOOoO", "()" + descriptor(MODEL), false);
-        bones = Members.method(modelType, M0, "()Ljava/util/List;", false);
-        boneName = Members.method(bone, M0, "()Ljava/lang/String;", false);
+    private final ClassLoader loader;
+    /** The hooks missing in the group being resolved at the moment. */
+    private int missingInGroup;
 
-        pivotFloats = optional(animated, "oOoo00O0o0oO0o0oO00OO0O0", "()[F");
-        bonePivot = optional(bone, BONE_PIVOT, "()F");
-        boneRotation = optional(bone, BONE_ROTATION, "()F");
-        Class<?> chainBone = optionalType(RUNTIME_BONE, loader);
-        runtimeBoneName = chainBone == null ? null : optional(chainBone, "OOO0oooOOo00OOooo0OooOOo", "()Ljava/lang/String;");
-        runtimeBone = runtimeBoneName == null ? null : chainBone;
-        if (runtimeBone != null) {
-            for (String name : CHAINS) {
-                add(chains, optional(animated, name, "()Ljava/util/List;"));
-            }
-            for (String name : CHAIN_GROUPS) {
-                add(chainGroups, optional(animated, name, "()Ljava/util/List;"));
-            }
-        }
-        Class<?> event = optionalType(PLAYER_TEXTURE_EVENT, loader);
-        Method player = event == null ? null : optional(event, M0, "()Lnet/minecraft/world/entity/player/Player;");
-        Method texture = event == null ? null : optional(event, "OOo0o0000Ooo0o00OO0oOOoO", "()Lnet/minecraft/resources/ResourceLocation;");
-        boolean usable = player != null && texture != null && net.neoforged.bus.api.Event.class.isAssignableFrom(event)
-                && net.neoforged.bus.api.ICancellableEvent.class.isAssignableFrom(event);
-        playerTextureEvent = usable ? event : null;
-        eventPlayer = usable ? player : null;
-        eventTexture = usable ? texture : null;
-        rendererInterface = optionalType(RENDERER_INTERFACE, loader);
+    YsmHandles(ClassLoader loader, Attachments attachments, boolean maidsInstalled) {
+        this.loader = loader;
+        Class<?> base = type(HookTable.RENDERER_BASE_CLASS);
+        Class<?> animatableBase = type(HookTable.ANIMATABLE_BASE_CLASS);
+        Class<?> holder = type(HookTable.ANIMATABLE_HOLDER_CLASS);
+        Class<?> living = type(HookTable.ANIMATABLE_LIVING_CLASS);
+        Class<?> animated = type(HookTable.ANIMATED_MODEL_CLASS);
+        Class<?> modelType = type(HookTable.MODEL_CLASS);
+        Class<?> boneType = type(HookTable.BONE_CLASS);
 
-        playerAnimatable = NeoForgeRegistries.ATTACHMENT_TYPES.get(ResourceLocation.fromNamespaceAndPath(MOD_ID, "animatable"));
-        if (playerAnimatable == null) {
-            throw new Members.Missing("attachment type yes_steve_model:animatable is not registered");
+        animatedModel = method(HookTable.ANIMATED_MODEL_GETTER, animatableBase);
+        markRendered = method(HookTable.MARK_RENDERED, animatableBase);
+        widthScale = method(HookTable.WIDTH_SCALE, animatableBase);
+        heightScale = method(HookTable.HEIGHT_SCALE, animatableBase);
+        modelId = method(HookTable.MODEL_ID, holder);
+        modelReady = method(HookTable.MODEL_READY, holder);
+        textureName = method(HookTable.TEXTURE_NAME, living);
+        textureLocation = method(HookTable.TEXTURE_LOCATION, living);
+        liveFloats = method(HookTable.LIVE_FLOATS, animated);
+        model = method(HookTable.MODEL_GETTER, animated);
+        bones = method(HookTable.BONES, modelType);
+        boneName = method(HookTable.BONE_NAME, boneType);
+        AttachmentType<?> players = attachment(HookTable.PLAYER_ATTACHMENT, attachments);
+        boolean takeover = missingInGroup == 0;
+        rendererBase = base;
+        livingAnimatable = living;
+        bone = boneType;
+        playerAnimatable = players;
+
+        missingInGroup = 0;
+        Method pivots = method(HookTable.PIVOT_FLOATS, animated);
+        pivotFloats = whole() ? pivots : null;
+        Method[] pivot = methods(HookTable.BONE_PIVOT, boneType);
+        bonePivot = whole() ? pivot : null;
+        Method[] rotation = methods(HookTable.BONE_ROTATION, boneType);
+        boneRotation = whole() ? rotation : null;
+
+        Class<?> chainBone = type(HookTable.RUNTIME_BONE_CLASS);
+        Method chainBoneName = method(HookTable.RUNTIME_BONE_NAME, chainBone);
+        Method[] chainGetters = methods(HookTable.CHAINS, animated);
+        Method[] groupGetters = methods(HookTable.CHAIN_GROUPS, animated);
+        boolean chainsThere = whole();
+        runtimeBone = chainsThere ? chainBone : null;
+        runtimeBoneName = chainsThere ? chainBoneName : null;
+        if (chainsThere) {
+            chains.addAll(List.of(chainGetters));
+            chainGroups.addAll(List.of(groupGetters));
         }
-        maidAnimatable = NeoForgeRegistries.ATTACHMENT_TYPES.get(ResourceLocation.fromNamespaceAndPath(MOD_ID, "ysm_maid"));
+
+        Class<?> event = type(HookTable.TEXTURE_EVENT_CLASS);
+        Method player = method(HookTable.EVENT_PLAYER, event);
+        Method texture = method(HookTable.EVENT_TEXTURE, event);
+        boolean eventThere = whole();
+        playerTextureEvent = eventThere ? event : null;
+        eventPlayer = eventThere ? player : null;
+        eventTexture = eventThere ? texture : null;
+
+        Class<?> rendererFace = type(HookTable.RENDERER_INTERFACE_CLASS);
+        rendererInterface = whole() ? rendererFace : null;
+
+        AttachmentType<?> maids = maidsInstalled ? attachment(HookTable.MAID_ATTACHMENT, attachments) : null;
+        maidAnimatable = whole() ? maids : null;
+        if (!takeover) {
+            // Reported through missing: the take-over stays off and Takeover says why.
+            missingInGroup = -1;
+        }
     }
 
-    /** Throws when the installed mod is not exactly the build these names belong to, or a member is missing. */
+    /** False when a hook the take-over cannot work without is missing; each one has its WARN line already. */
+    boolean usable() {
+        return missingInGroup != -1;
+    }
+
+    /**
+     * Looks the hooks up in the installed Yes Steve Model, whatever its version. Throws when it is not installed or a
+     * hook the take-over needs is missing.
+     */
     static YsmHandles resolve() throws Members.Missing {
         ModList mods = ModList.get();
         String version = mods == null ? null : mods.getModContainerById(MOD_ID)
                 .map(container -> container.getModInfo().getVersion().toString()).orElse(null);
         if (version == null) {
+            Hooks.result(MOD_ID, "not installed");
             throw new Members.Missing("Yes Steve Model is not installed");
         }
-        if (!VERSION.equals(version)) {
-            throw new Members.Missing("Yes Steve Model " + version + " is installed, this mod knows the members of " + VERSION + " only");
+        YsmHandles handles = new YsmHandles(YsmHandles.class.getClassLoader(),
+                id -> NeoForgeRegistries.ATTACHMENT_TYPES.get(ResourceLocation.parse(id)), mods.isLoaded(HookTable.MAIDS_MOD));
+        handles.version = version;
+        Hooks.result(MOD_ID, (handles.asked.size() - handles.missing.size()) + "/" + handles.asked.size() + " there");
+        if (!handles.usable()) {
+            throw new Members.Missing("Yes Steve Model " + version + ": " + handles.missing.size()
+                    + " of its hooks are unavailable, the take-over stays off (the WARN lines [ysm_ar] hook unavailable name them)");
         }
-        return new YsmHandles(YsmHandles.class.getClassLoader());
+        return handles;
     }
 
     /** Which optional members are there, for the log and the status. listening: the listener for the event is registered. */
@@ -172,7 +188,7 @@ final class YsmHandles implements Bindings.Source {
                 + ", player texture event " + (playerTextureEvent == null ? "no" : listening ? "yes (listener registered)" : "yes, BUT THE LISTENER COULD NOT BE REGISTERED")
                 + ", bone pivots " + yes(bonePivot != null)
                 + ", bone rest rotations " + yes(boneRotation != null)
-                + ", locator chain lists " + (chains.size() + chainGroups.size()) + " of " + (CHAINS.length + CHAIN_GROUPS.length);
+                + ", locator chain lists " + (chains.size() + chainGroups.size()) + " of " + (HookTable.CHAINS.size() + HookTable.CHAIN_GROUPS.size());
     }
 
     /** The animatable 2.6.5 keeps for the entity, or null. Never creates one. */
@@ -303,44 +319,90 @@ final class YsmHandles implements Bindings.Source {
         return there ? "yes" : "no";
     }
 
-    private static void add(List<Method> list, Method method) {
-        if (method != null) {
-            list.add(method);
-        }
+    /** True when no hook of the group resolved since the last call is missing; starts the next group. */
+    private boolean whole() {
+        boolean whole = missingInGroup == 0;
+        missingInGroup = 0;
+        return whole;
     }
 
-    private static Method optional(Class<?> owner, String name, String descriptor) {
+    private void absent(Hook hook, String what) {
+        missing.add(hook);
+        warnings.add(Hooks.line(hook, what));
+        missingInGroup++;
+        Hooks.warn(hook, what);
+    }
+
+    /**
+     * The public class of the hook. One that does not extend or implement each supertype of the hook is missing as
+     * well, its group with it; it is handed out all the same, so that its members get no lines of their own.
+     */
+    private Class<?> type(Hook hook) {
+        asked.add(hook);
+        Class<?> type;
         try {
-            return Members.method(owner, name, descriptor, false);
-        } catch (Members.Missing | LinkageError absent) {
+            type = Members.type(hook.owner().replace('/', '.'), loader);
+        } catch (Members.Missing gone) {
+            absent(hook, "class " + hook.owner());
             return null;
         }
-    }
-
-    private static Method[] optional(Class<?> owner, String[] names, String descriptor) {
-        Method[] methods = new Method[names.length];
-        for (int index = 0; index < names.length; index++) {
-            methods[index] = optional(owner, names[index], descriptor);
-            if (methods[index] == null) {
-                return null;
+        for (String supertype : hook.supertypes()) {
+            if (!extending(type, supertype)) {
+                absent(hook, "supertype " + supertype + " of class " + hook.owner());
+                break;
             }
         }
-        return methods;
+        return type;
     }
 
-    private static Class<?> optionalType(String name, ClassLoader loader) {
+    private Method method(Hook hook, Class<?> owner) {
+        asked.add(hook);
+        Hook.Member member = hook.members().get(0);
+        if (owner == null) {
+            absent(hook, "class " + hook.owner());
+            return null;
+        }
         try {
-            return type(name, loader);
-        } catch (Members.Missing absent) {
+            Method found = Members.method(owner, member.name(), member.desc(), member.isStatic());
+            if (member.access().contains("abstract") && (!Modifier.isAbstract(found.getModifiers()) || found.getDeclaringClass() != owner)) {
+                absent(hook, member.toString());
+                return null;
+            }
+            return found;
+        } catch (Members.Missing | LinkageError gone) {
+            absent(hook, member.toString());
             return null;
         }
     }
 
-    private static Class<?> type(String name, ClassLoader loader) throws Members.Missing {
-        return Members.type(PACKAGE + name, loader);
+    private Method[] methods(List<Hook> hooks, Class<?> owner) {
+        Method[] found = new Method[hooks.size()];
+        for (int index = 0; index < found.length; index++) {
+            found[index] = method(hooks.get(index), owner);
+        }
+        return found;
     }
 
-    private static String descriptor(String name) {
-        return "L" + PACKAGE.replace('.', '/') + name + ";";
+    /** A cheap check of a class relation the take-over relies on, by the internal name of the supertype. */
+    private boolean extending(Class<?> type, String supertype) {
+        try {
+            return Class.forName(supertype.replace('/', '.'), false, loader).isAssignableFrom(type);
+        } catch (ClassNotFoundException | LinkageError absent) {
+            return false;
+        }
+    }
+
+    private AttachmentType<?> attachment(Hook hook, Attachments attachments) {
+        asked.add(hook);
+        AttachmentType<?> found;
+        try {
+            found = attachments.get(hook.name());
+        } catch (RuntimeException | LinkageError unreadable) {
+            found = null;
+        }
+        if (found == null) {
+            absent(hook, "attachment " + hook.name());
+        }
+        return found;
     }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.7
+
+- No version locks any more. Next to Accelerated Rendering, the mod checks once, before its first draw, every class, field and method of Accelerated Rendering its code refers to, in the class files of the installed jar (no class is loaded for this). Next to Yes Steve Model, the take-over checks the public classes and members it uses, its two attachment types and the class relations it relies on; the two vanilla methods the mixins inject into are checked from the class files before the mixins are applied. All there: the mod works as 0.2.6 did, whatever the versions say, and logs one line `[ysm_ar] hooks: ...` when the first entity is drawn; the lines of the mixin plugin and of the take-over front-end are written at DEBUG level now. One missing: only the part that needs it stays off, and the log names it in one line `[ysm_ar] hook unavailable: <part> -> <class>#<name><descriptor> (<what is missing>)`.
+- The jar lists its hooks in `META-INF/hooks/ysm_ar.json` (schema 1), with the builds it was checked with as records: Accelerated Rendering 1.0.14, 1.0.16 and 1.0.17, Yes Steve Model 2.6.5, Minecraft 1.21.1 with NeoForge 21.1.268.
+- The mixins on `LivingEntityRenderer.isBodyVisible` and `PoseStack.scale` are applied next to any version of Yes Steve Model; while the take-over is off they return at once (one field read in `PoseStack.scale`).
+- The setting `ar_version_check` is gone. A settings file that still has the line keeps working and is not rewritten; the line changes nothing and gets no note.
+- How models are read and drawn has not changed.
+
 ## 0.2.6
 
 - Verified with Accelerated Rendering 1.0.17 (`1.0.17-1.21.1-alpha`) as well as 1.0.14 and 1.0.16. How models are read and drawn has not changed: 1.0.17 differs from 1.0.16 only in freeing one more buffer when the game closes, and every class of Accelerated Rendering this mod uses is the same in both. Settings files of 0.2.4 and 0.2.5 keep working and are not rewritten; a new one names the three builds in the comment above `ar_version_check`.

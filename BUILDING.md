@@ -5,28 +5,28 @@ There is no Gradle project. `build.py` calls `javac --release 21` and `jar` dire
 ## What Is Needed
 
 - Python 3.8 or newer.
-- A JDK 21 or newer. The released jar was built with javac 21.0.11.
+- A JDK 21 or newer, with `javac`, `jar` and `java` in its `bin` folder. The released jar was built with javac 21.0.11.
 - A Minecraft 1.21.1 installation with NeoForge 21.1.x: its `libraries` folder and the version manifest (JSON) of its NeoForge profile. The manifest has to list the libraries of the game; when a launcher keeps the vanilla libraries in a manifest of their own, give both files as a list.
 - The Minecraft and NeoForge classes in one jar with Mojang names. The ModDevGradle plugin of NeoForge writes such a jar to `build/moddev/artifacts/neoforge-<version>-merged.jar` of any mod project that is set up for that NeoForge version.
 - The jar of Accelerated Rendering 1.0.14 (`acceleratedrendering-1.0.14-1.21.1-alpha.jar`), the build the released jar was compiled against. Compiled against 1.0.16 or 1.0.17, the sources give the same class files.
 
-Yes Steve Model is not needed to build: the mod reaches it by reflection only. Only the Windows x64 natives are taken from the manifest, and the script has only been run on Windows.
+Yes Steve Model is not needed to build: the mod reaches it by reflection only, and the names of its classes and members the mod uses are written in `src/main/java/ysmar/hooks/HookTable.java`. Only the Windows x64 natives are taken from the manifest, and the script has only been run on Windows.
 
 ## Steps
 
 1. Copy `build.example.json` to `build.local.json` and enter your paths. A path is absolute or relative to this folder; forward slashes work on Windows. The entry `_about` only explains the others and may stay or go. `build.local.json` is ignored by git.
 2. Run `python build.py` (or `python build.py --quiet`).
-3. The mod is `out/ysm_ar-0.2.6.jar`.
+3. The mod is `out/ysm_ar-0.2.7.jar`; `out/HOOKS.md` lists its hooks.
 
-The script first checks that `src/main/resources/ysm_ar/native/ysm.dll` is the expected file (size and SHA-256). It then compiles the bindings under `src/main/java/com/elfmcys` against JOML, fastutil, LWJGL, the Log4j API and Netty alone, and after that the package `ysmar` against those classes and the game.
+The script first checks that `src/main/resources/ysm_ar/native/ysm.dll` is the expected file (size and SHA-256). It then compiles the bindings under `src/main/java/com/elfmcys` against JOML, fastutil, LWJGL, the Log4j API and Netty alone, and after that the package `ysmar` against those classes and the game. Then it runs `ysmar.hooks.HookExport` on the compiled classes: it writes the hooks manifest `META-INF/hooks/ysm_ar.json` (every class, field and method of Accelerated Rendering the code refers to, the hooks on Yes Steve Model from `HookTable`, the two vanilla methods the mixins inject into, and the builds this version was checked with as records from `build.py`), which goes into the jar, and `out/HOOKS.md` from it.
 
 The script reads its inputs and writes only into `out/` and `work/` of this folder. Keep the repository in a folder whose path has ASCII characters only: javac is handed the list of sources in a file, which it reads in the platform code page.
 
 ## Reproducing The Released Jar
 
-`ysm_ar-0.2.6.jar` (5,147,983 bytes, SHA-256 `dc78804f648b520f485c76133bd836dd7989b07603e1d10a3aa2f2ae55dbeb63`) was built from these sources with javac 21.0.11 against NeoForge 21.1.227 and Accelerated Rendering 1.0.14-1.21.1-alpha. With the same inputs `build.py` produces the same 248 files byte for byte, the manifest included; the jar file itself differs, because every entry carries the time it was written.
+`ysm_ar-0.2.7.jar` (5,184,112 bytes, SHA-256 `7db38b79e5758fc9f76d85112907e1e0b802e6a637eec259dfb678226c57e51d`) was built from these sources with javac 21.0.11 against NeoForge 21.1.227 and Accelerated Rendering 1.0.14-1.21.1-alpha. With the same inputs `build.py` produces the same 259 files byte for byte, the jar manifest and the hooks manifest included; the jar file itself differs, because every entry carries the time it was written.
 
-The released jar is the file that was checked in the game. Against the released jar of 0.2.4 it differs in 7 of the 248 entries: the manifest, `META-INF/neoforge.mods.toml`, `META-INF/licenses/README.txt` and four classes (`YsmAr`, `YsmArConfig`, `YsmArSubmitter` and `client/ClientSetup`, the last by the version text alone); the native library is the same file.
+Against the released jar of 0.2.6 it has 12 entries more (`META-INF/hooks/ysm_ar.json`, the ten classes of `ysmar/hooks` and `takeover/YsmHandles$Attachments`) and one less (`takeover/YsmBuild`), and 14 entries differ: the manifest, `META-INF/neoforge.mods.toml`, `META-INF/licenses/README.txt` and the classes `YsmAr`, `YsmArConfig`, `YsmArSubmitter`, `client/ClientSetup` (by the version text alone), `takeover/ModFileBuiltins`, `takeover/Takeover` with two of its inner classes, `takeover/TakeoverMixinPlugin` and `takeover/YsmHandles` with one inner class; the native library is the same file.
 
 `.gitattributes` stores everything under `src/main` byte for byte. The bindings and the licence texts keep the line endings they came with, which is CRLF for most of them, and the released jar holds the licence texts in exactly that form.
 

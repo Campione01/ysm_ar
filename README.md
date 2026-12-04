@@ -18,9 +18,9 @@ Accelerated Rendering moves entity vertices on the GPU, and AR Velocity provides
 
 - Windows x64. The native library in the jar is built for that platform only; elsewhere the mod stays inert.
 - Minecraft 1.21.1, NeoForge 21.1.x, Java 21. Client only.
-- Yes Steve Model `2.6.5-neoforge+mc1.21.1`, exactly this build. Next to any other build the mod applies no mixin and takes nothing over.
-- Accelerated Rendering 1.0.14, 1.0.16 or 1.0.17 (`1.0.14-1.21.1-alpha`, `1.0.16-1.21.1-alpha`, `1.0.17-1.21.1-alpha`) with its entity acceleration on. Models with partly transparent parts also need its option `force_translucent_acceleration` enabled. Next to any other build of Accelerated Rendering the mod changes nothing, unless `ar_version_check=false`.
-- For motion vectors: AR Velocity 0.1.6, the version this release was checked with, and what it needs: Iris 1.8.x, Super Resolution 0.9.2 with `enable_iris_extension = true` in the root of its config, and a shader pack that reads `at_velocity` behind the macros `SR_IRIS_EXT_ENABLED` / `SR_IRIS_EXT_VELOCITY`.
+- Yes Steve Model. Checked with `2.6.5-neoforge+mc1.21.1`. The mod is not tied to that build: before the take-over starts it checks the public classes and members of Yes Steve Model it uses (its hooks, listed in `META-INF/hooks/ysm_ar.json` in the jar). If one the take-over needs is missing, Yes Steve Model draws everything itself and the log names each missing hook in one line; if an optional one is missing, only the part that uses it stays off.
+- Accelerated Rendering with its entity acceleration on; checked with 1.0.14, 1.0.16 and 1.0.17 (`1.0.14-1.21.1-alpha`, `1.0.16-1.21.1-alpha`, `1.0.17-1.21.1-alpha`). Models with partly transparent parts also need its option `force_translucent_acceleration` enabled. The mod is not tied to these builds: before its first draw it checks, in the class files of the installed Accelerated Rendering, every class, field and method of it that the mod uses. If one is missing, the mod draws nothing through it (Yes Steve Model draws as without this mod) and the log names each missing one in one line.
+- For motion vectors: AR Velocity 0.1.7, the version this release was checked with, and what it needs: Iris 1.8.x, Super Resolution 0.9.2 with `enable_iris_extension = true` in the root of its config, and a shader pack that reads `at_velocity` behind the macros `SR_IRIS_EXT_ENABLED` / `SR_IRIS_EXT_VELOCITY`.
 - Optional: Touhou Little Maid. Maids that use a Yes Steve Model model are taken over like players.
 
 Without Accelerated Rendering the mod changes nothing.
@@ -38,17 +38,20 @@ The built-in models of Yes Steve Model stay with Yes Steve Model, and so does ev
 ## Installation
 
 1. Install the mods listed above.
-2. Place `ysm_ar-0.2.6.jar` in the client's `mods` directory. SHA-256 of the released jar: `dc78804f648b520f485c76133bd836dd7989b07603e1d10a3aa2f2ae55dbeb63`.
-3. Start the game. `config/ysm_ar.properties` is written with the defaults on the first start. A settings file of an earlier version is kept as it is: settings it has no line for take their defaults, and a line `takeover.non_finite=refuse` in it stays in force.
+2. Place `ysm_ar-0.2.7.jar` in the client's `mods` directory. SHA-256 of the released jar: `7db38b79e5758fc9f76d85112907e1e0b802e6a637eec259dfb678226c57e51d`.
+3. Start the game. `config/ysm_ar.properties` is written with the defaults on the first start. A settings file of an earlier version is kept as it is: settings it has no line for take their defaults, a line `takeover.non_finite=refuse` in it stays in force, and a line `ar_version_check=...` is read without a note and changes nothing.
 
 With the first model the native library is extracted to `<game>/ysm_ar/native/ysm-41b9bbca51ab.dll`, or to `%LOCALAPPDATA%\ysm_ar\native` when the path of the game directory has non-ASCII characters. The log then holds, among others, these lines:
 
 ```text
-ysm_ar: mixins: LivingEntityRenderer.isBodyVisible applied, PoseStack.scale applied (Yes Steve Model: 2.6.5-neoforge+mc1.21.1, needed: 2.6.5-neoforge+mc1.21.1)
-ysm_ar: take-over front-end ready for yes_steve_model 2.6.5-neoforge+mc1.21.1: 12 required public members resolved by name and descriptor; ...
+[ysm_ar] hooks: acceleratedrendering 41/41 there, yes_steve_model 46/46 there, minecraft 2/2 there (META-INF/hooks/ysm_ar.json)
 ysm_ar: take-over late read: on, the hook on PoseStack.scale is applied (2 of 2 test calls answered): ...
 ysm_ar: take-over binding ready: <model id> [texture <name>], N bones matched by name, ...
 ```
+
+The `hooks` line is written once per session, when the first living entity is drawn while the take-over is enabled; with Yes Steve Model, that is when the first player (or maid) comes into view. Its numbers are those of this release next to Accelerated Rendering 1.0.17 and Yes Steve Model 2.6.5 with Touhou Little Maid installed (without it Yes Steve Model has no attachment for maids, and the line says 45/45). The lines `ysm_ar: mixins: ...` and `ysm_ar: take-over front-end ready ...` of earlier versions are written at DEBUG level now. A hook that is missing is named in a line of this form, and only the part of the mod that needs it stays off:
+
+    [ysm_ar] hook unavailable: <part> -> <class>#<name><descriptor> (<what is missing>)
 
 ## Settings And Commands
 
@@ -73,7 +76,6 @@ The settings are in `config/ysm_ar.properties`, a UTF-8 text file:
 | `prewarm.ms_per_frame` | `2` | Milliseconds per frame for building the bone meshes of a model before its first draw; until all are built, Yes Steve Model draws the model. `0` builds everything in one frame. The meshes for the pieces of a stretched bone (`takeover.legacy_shading`) are built within the same time; until a bone has all of them it is drawn in one piece. |
 | `mesh_type` | `server` | How Accelerated Rendering keeps the bone meshes: `server` (uploaded once) or `client` (copied on every draw). With `takeover.face_order` on, bones that share a face go the `client` way while both are drawn. |
 | `mirrored_bones` | `as_baked` | Bones whose final transform mirrors: `as_baked` draws them as the official renderer does, `reversed` keeps their outer faces visible. |
-| `ar_version_check` | `true` | Work only with the Accelerated Rendering builds the mod is verified with (1.0.14, 1.0.16 and 1.0.17). Next to any other build the mod changes nothing and logs one warning; `false` lifts the check, and whether such a build then draws correctly is for you to look at. |
 | `bake.uv_rules` | `file` | How texture coordinates are rounded to texels: `file` applies the rules of the version the model file was exported with, which is what Yes Steve Model 2.6.5 shows; `official` applies the newest rules to every file. |
 | `stats.interval_seconds` | `0` | Above 0: one log line with counters every so many seconds. |
 | `takeover.debug_side_by_side` | `0` | For picture comparisons: not 0 moves the model drawn by this mod that many pixels to the right while Yes Steve Model keeps drawing its own. |
@@ -106,7 +108,7 @@ Measured on one machine in one scene, not a benchmark:
 - Under a shader pack that reads `at_velocity`, with DLSS at ratio 3.0, a walking model of 414 bones kept 0.875 of the detail of the same model standing with the take-over on, against 0.627 with it off.
 - In that scene the draw of this mod cost less CPU time per frame than Yes Steve Model's own draw of the body: 0.26 ms against 0.31 ms for one such model, drawn in two passes.
 
-These numbers were measured with version 0.2.4 on Accelerated Rendering 1.0.14. Versions 0.2.5 and 0.2.6 change nothing in how a model is drawn; the measurement was not repeated.
+These numbers were measured with version 0.2.4 on Accelerated Rendering 1.0.14. Versions 0.2.5 to 0.2.7 change nothing in how a model is drawn; the measurement was not repeated.
 
 ## Known Limitations
 
@@ -144,9 +146,10 @@ YSM AR is licensed under the [Apache License 2.0](LICENSE).
 YSM AR（`ysm_ar`）是一个仅客户端的 NeoForge 1.21.1 模组，面向同时使用 Yes Steve Model 2.6.5 与 Accelerated Rendering 的玩家。它把 Yes Steve Model 所显示模型（玩家，以及使用这类模型的 Touhou Little Maid 女仆）的身体改由 Accelerated Rendering 在 GPU 上绘制：通常每根骨骼一个静态网格、每帧每根骨骼一个矩阵。动画、图层、手持物品、名牌等仍由 Yes Steve Model 负责。配合 AR Velocity，模型可以获得逐骨骼的运动矢量，减轻 DLSS、FSR、TAA 下的拖影。
 
 - 声明：这是非官方的社区模组，与 Yes Steve Model、Accelerated Rendering、Iris、Super Resolution 等项目无关，也未获得它们的认可；出现问题请不要向这些项目反馈。本模组不修改、不转换、不解包 Yes Steve Model，不绕过它的保护和任何检查，对它只通过反射使用公开（public）成员；模型文件由 Yes Steve Model 项目自己公开的开源原生库读取；文件夹模型由本模组按该项目开源代码的规则读取。
-- 需要：Windows x64、Minecraft 1.21.1、NeoForge 21.1.x、Java 21、Yes Steve Model `2.6.5-neoforge+mc1.21.1`（必须是这一版本）、Accelerated Rendering `1.0.14-1.21.1-alpha`、`1.0.16-1.21.1-alpha` 或 `1.0.17-1.21.1-alpha`（其他版本下本模组不做任何改动，并在日志中输出一条警告；`ar_version_check=false` 可以跳过这项检查）；运动矢量还需要 AR Velocity 0.1.6（本版本是与它一起检查的）以及它所需的 Iris、Super Resolution 和读取 `at_velocity` 的光影包。
+- 需要：Windows x64、Minecraft 1.21.1、NeoForge 21.1.x、Java 21、Yes Steve Model（检查过的版本：`2.6.5-neoforge+mc1.21.1`）、Accelerated Rendering（检查过的版本：`1.0.14-1.21.1-alpha`、`1.0.16-1.21.1-alpha`、`1.0.17-1.21.1-alpha`）；运动矢量还需要 AR Velocity 0.1.7（本版本是与它一起检查的）以及它所需的 Iris、Super Resolution 和读取 `at_velocity` 的光影包。本模组不绑定这些版本：首次使用前，它会检查自己用到的 Yes Steve Model 和 Accelerated Rendering 的类与成员（挂点，清单在 jar 内的 `META-INF/hooks/ysm_ar.json`）。缺少某个挂点时，只有用到它的部分停用，日志中每个缺少的挂点各写一行 `[ysm_ar] hook unavailable: ...`。
 - 接管范围：`config/yes_steve_model/custom` 下你自己的模型，共三种——打包的 `.ysm` 文件；原始模型文件（以 `YSGP` 开头、版本为 1 或 2 的 `.ysm` 文件，也就是模型文件夹的归档）；文件夹模型（带清单 `ysm.json` 的布局，或 `main.json` 与贴图放在一起的旧布局）。Yes Steve Model 的内置模型仍由它自己绘制，与内置模型或内置模型包同名的自定义文件夹也是如此。
-- 安装：把 `ysm_ar-0.2.6.jar` 放进客户端的 `mods` 文件夹。发布文件的 SHA-256：`dc78804f648b520f485c76133bd836dd7989b07603e1d10a3aa2f2ae55dbeb63`。设置文件是 `config/ysm_ar.properties`，命令是 `/ysm_ar status` 和 `/ysm_ar reload`。旧版本留下的设置文件会原样保留：其中没有的设置取默认值，已有的 `takeover.non_finite=refuse` 继续有效。
+- 安装：把 `ysm_ar-0.2.7.jar` 放进客户端的 `mods` 文件夹。发布文件的 SHA-256：`7db38b79e5758fc9f76d85112907e1e0b802e6a637eec259dfb678226c57e51d`。设置文件是 `config/ysm_ar.properties`，命令是 `/ysm_ar status` 和 `/ysm_ar reload`。旧版本留下的设置文件会原样保留：其中没有的设置取默认值，已有的 `takeover.non_finite=refuse` 继续有效，`ar_version_check` 一行不再起作用，也不会提示。
+- 0.2.7 的变化：不再按版本号锁定 Accelerated Rendering 和 Yes Steve Model，改为首次使用前检查本模组用到的挂点；模型的读取和绘制方式没有变化。设置 `ar_version_check` 不再使用。
 - 0.2.6 的变化：支持 Accelerated Rendering 1.0.17；模型的读取和绘制方式没有变化。1.0.17 与 1.0.16 相比只在关闭游戏时多释放一个缓冲区，本模组用到的 Accelerated Rendering 类完全相同；下面提到的重新加载资源的问题，相关代码在 1.0.17 中也没有变化。0.2.4、0.2.5 留下的设置文件可以继续使用。
 - 0.2.5 的变化：支持 Accelerated Rendering 1.0.16；模型的读取和绘制方式没有变化，0.2.4 留下的设置文件可以继续使用。测试中还见到一个与本模组无关的现象：在一个测试环境里，Accelerated Rendering 1.0.16 在同一次游戏中第二次重新加载资源（按两次 F3+T）时，日志出现 `Buffer has been freed` 并把玩家退回标题画面；装不装本模组都会发生。
 - 0.2.4 新增的设置：`takeover.folder_models`（默认 `true`，接管文件夹模型；不包括原始模型文件）、`takeover.legacy_shading`（默认 `true`，不使用光影包时，被动画沿各轴按不同比例缩放的骨骼按 Yes Steve Model 2.6.5 的方式着色，这样的骨骼会分成几块绘制）、`takeover.face_order`（默认 `true`，两根骨骼有完全重合的面时显示后一根骨骼的面，与 Yes Steve Model 一致）、`models.idle_seconds`（默认 `1800`，模型在这么多秒内没有被任何实体显示就从内存中释放，再次显示时重新读取；`0` 表示不释放）。`takeover.non_finite` 的默认值由 `refuse` 改为 `prune`：骨骼的数值不是有限数时，略去这根骨骼及其下级骨骼。全部设置见上方的英文表格。

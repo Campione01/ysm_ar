@@ -4,17 +4,18 @@ license = "Apache-2.0"
 
 [[mods]]
 modId = "ysm_ar"
-version = "0.2.6"
+version = "0.2.7"
 displayName = "YSM AR"
 authors = "Campione01"
 credits = "Yes Steve Model project: the native library and its Java bindings (Apache-2.0), shipped here with their licence texts under META-INF/licenses; Argon4W, author of Accelerated Rendering"
 description = '''
 Loads Yes Steve Model player models (.ysm files and model folders) with the open-source YSM native library and
 draws them through the compute path of Accelerated Rendering: one static mesh per bone, one bone matrix per frame.
-Next to Yes Steve Model 2.6.5 it takes over the body of the models that mod draws (players, Touhou Little Maid
-maids); Yes Steve Model keeps animating them and draws everything else.
-Client only, Windows x64. Verified with Accelerated Rendering 1.0.14, 1.0.16 and 1.0.17. Without Accelerated Rendering
-the mod changes nothing; with another build of it neither, unless ar_version_check=false.
+Next to Yes Steve Model it takes over the body of the models that mod draws (players, Touhou Little Maid maids);
+Yes Steve Model keeps animating them and draws everything else.
+Client only, Windows x64. Without Accelerated Rendering the mod changes nothing. It is not tied to versions of
+Accelerated Rendering or Yes Steve Model: before first use it checks the classes and members it uses, as listed in
+META-INF/hooks/ysm_ar.json; a part whose hooks are missing stays off, and the log names each missing hook.
 Settings: config/ysm_ar.properties. Commands: /ysm_ar status, /ysm_ar reload.
 '''
 

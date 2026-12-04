@@ -8,6 +8,11 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import ysmar.ar.ArBridge;
 import ysmar.core.NativeLoader;
+import ysmar.hooks.Guard;
+import ysmar.hooks.Hook;
+import ysmar.hooks.HookTable;
+import ysmar.hooks.Hooks;
+import ysmar.hooks.Sources;
 
 import java.util.List;
 
@@ -16,9 +21,7 @@ import java.util.List;
  * names its types is in ysmar.ar and is only touched after the mod list says it is installed.
  */
 public final class YsmArSubmitter {
-    public static final String AR_MOD_ID = "acceleratedrendering";
-    /** The builds of Accelerated Rendering this mod is verified with. On any other it stays inert unless ar_version_check=false. */
-    public static final List<String> VERIFIED_AR_VERSIONS = List.of("1.0.14-1.21.1-alpha", "1.0.16-1.21.1-alpha", "1.0.17-1.21.1-alpha");
+    public static final String AR_MOD_ID = HookTable.AR;
 
     private static final Logger LOGGER = LogManager.getLogger("ysm_ar");
     private static final int UNKNOWN = 0;
@@ -125,10 +128,8 @@ public final class YsmArSubmitter {
     }
 
     private static void failed(ModelEntry entry, Throwable problem) {
-        if (problem instanceof LinkageError) {
-            arState = BROKEN;
-            arNote = "its classes do not link: " + NativeLoader.describe(problem);
-            LOGGER.error("ysm_ar: Accelerated Rendering cannot be used, the mod stays inert: {}", arNote);
+        if (problem instanceof LinkageError linkage) {
+            broken(linkage);
         } else {
             entry.disable("submit failed: " + NativeLoader.describe(problem));
             LOGGER.error("ysm_ar: {} is taken out of use after an error while it was submitted", Text.clean(entry.fileName()), problem);
@@ -136,7 +137,7 @@ public final class YsmArSubmitter {
         YsmArStats.reject(YsmArStats.Rejection.EXCEPTION);
     }
 
-    /** True while the mod is enabled and the installed Accelerated Rendering is a verified build, or ar_version_check=false. */
+    /** True while the mod is enabled, Accelerated Rendering is installed and every hook of its branch is there. */
     public static boolean usable() {
         return arUsable();
     }
@@ -149,9 +150,7 @@ public final class YsmArSubmitter {
         try {
             return ArBridge.togglesOn();
         } catch (LinkageError problem) {
-            arState = BROKEN;
-            arNote = "its classes do not link: " + NativeLoader.describe(problem);
-            LOGGER.error("ysm_ar: Accelerated Rendering cannot be used, the mod stays inert: {}", arNote);
+            broken(problem);
             return false;
         } catch (RuntimeException problem) {
             return false;
@@ -169,9 +168,7 @@ public final class YsmArSubmitter {
         try {
             return ArBridge.renderingLevel();
         } catch (LinkageError problem) {
-            arState = BROKEN;
-            arNote = "its classes do not link: " + NativeLoader.describe(problem);
-            LOGGER.error("ysm_ar: Accelerated Rendering cannot be used, the mod stays inert: {}", arNote);
+            broken(problem);
             return false;
         } catch (RuntimeException problem) {
             return false;
@@ -188,7 +185,10 @@ public final class YsmArSubmitter {
         }
         try {
             return ArBridge.mergesMeshes();
-        } catch (LinkageError | RuntimeException problem) {
+        } catch (LinkageError problem) {
+            broken(problem);
+            return false;
+        } catch (RuntimeException problem) {
             return false;
         }
     }
@@ -228,25 +228,36 @@ public final class YsmArSubmitter {
                 arState = UNUSABLE;
                 arNote = "not installed";
                 LOGGER.info("ysm_ar: Accelerated Rendering is not installed, nothing is changed");
+                Hooks.result(AR_MOD_ID, "not installed");
             } else {
                 String version = container.get().getModInfo().getVersion().toString();
-                if (config.arVersionCheck && !VERIFIED_AR_VERSIONS.contains(version)) {
+                List<Hook> hooks = Hooks.manifest(AR_MOD_ID);
+                Guard.ClassSource classes = Sources.modFile(AR_MOD_ID);
+                List<Hook> missing = classes == null || hooks.isEmpty() ? null : Hooks.check(hooks, classes);
+                if (missing == null) {
+                    // Not being able to look is not a missing hook: the catches of LinkageError still guard every call.
+                    arState = USABLE;
+                    arNote = "version " + version + ", its hooks could not be checked before use";
+                    Hooks.result(AR_MOD_ID, "not checked");
+                } else if (!missing.isEmpty()) {
                     arState = UNUSABLE;
-                    arNote = "version " + version + " is installed, this mod is verified with " + listed(VERIFIED_AR_VERSIONS)
-                            + " only (ar_version_check=false lifts the check)";
-                    LOGGER.warn("ysm_ar: Accelerated Rendering {}, nothing is changed", arNote);
+                    arNote = "version " + version + ": " + missing.size() + " of its " + hooks.size()
+                            + " hooks are unavailable, nothing is drawn through it (the WARN lines [ysm_ar] hook unavailable name them)";
+                    Hooks.result(AR_MOD_ID, (hooks.size() - missing.size()) + "/" + hooks.size() + " there");
                 } else {
                     arState = USABLE;
-                    arNote = "version " + version;
+                    arNote = "version " + version + ", all " + hooks.size() + " hooks there";
+                    Hooks.result(AR_MOD_ID, hooks.size() + "/" + hooks.size() + " there");
                 }
             }
         }
         return arState == USABLE;
     }
 
-    /** "a", "a and b", "a, b and c". */
-    private static String listed(List<String> items) {
-        int last = items.size() - 1;
-        return last <= 0 ? String.join("", items) : String.join(", ", items.subList(0, last)) + " and " + items.get(last);
+    /** The last net: a class or member the hooks did not catch is missing after all; the branch stays off from now on. */
+    private static void broken(LinkageError problem) {
+        arState = BROKEN;
+        arNote = "its classes do not link: " + NativeLoader.describe(problem);
+        Hooks.warnLinkage(AR_MOD_ID, HookTable.DRAW, problem);
     }
 }
